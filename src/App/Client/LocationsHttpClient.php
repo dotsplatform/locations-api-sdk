@@ -91,6 +91,11 @@ class LocationsHttpClient implements LocationsClient, LocationsPlacesClient
     private const REQUEST_REPORTS_SUMMARY_URL = '/request-reports/summary';
 
     /**
+     * A shared connection is replaced at least this often, so a rotated API Gateway IP is picked up.
+     */
+    private const MAX_CONNECTION_LIFETIME_SECONDS = 300;
+
+    /**
      * Built on the first call and reused: curl keeps the connection to locations open, so later calls (and later
      * requests of a long-running worker, e.g. Octane, with the client bound as a singleton) skip the TCP + TLS
      * handshake, about 15 ms per call measured from a Lambda in the same region.
@@ -572,8 +577,64 @@ class LocationsHttpClient implements LocationsClient, LocationsPlacesClient
                     'Content-Type' => 'application/json',
                     self::INTERNAL_GATEWAY_TOKEN_HEADER => $this->getInternalGatewayToken(),
                 ],
+                'curl' => $this->buildCurlOptions(),
             ],
         );
+    }
+
+    /**
+     * With the worker's persistent curl share (PHP 8.5+), a client built in a later request or job (Octane keeps a
+     * singleton only for one request unless it is warmed) reuses the connection to locations an earlier one opened,
+     * instead of a new TCP + TLS handshake. Only DNS, connections and TLS sessions are shared, never cookies; the
+     * headers go with every request. Empty (the behaviour before) on PHP < 8.5 or when the host turned it off.
+     *
+     * @return array<int, mixed>
+     */
+    protected function buildCurlOptions(): array
+    {
+        $curlShare = $this->makeCurlConnectionShare();
+        if ($curlShare === null) {
+            return [];
+        }
+
+        $curlOptions = [
+            CURLOPT_SHARE => $curlShare,
+        ];
+        // Defined by PHP built with curl 7.80+.
+        if (defined('CURLOPT_MAXLIFETIME_CONN')) {
+            $curlOptions[CURLOPT_MAXLIFETIME_CONN] = self::MAX_CONNECTION_LIFETIME_SECONDS;
+        }
+
+        return $curlOptions;
+    }
+
+    /**
+     * PHP keeps one persistent share per process and options, so every call gives the same share.
+     */
+    protected function makeCurlConnectionShare(): ?object
+    {
+        if (! $this->isConnectionReuseEnabled()) {
+            return null;
+        }
+
+        if (! function_exists('curl_share_init_persistent')) {
+            return null;
+        }
+
+        return curl_share_init_persistent([
+            CURL_LOCK_DATA_DNS,
+            CURL_LOCK_DATA_CONNECT,
+            CURL_LOCK_DATA_SSL_SESSION,
+        ]);
+    }
+
+    /**
+     * The platform's kill switch for shared HTTP connections: config/http-connections.php of the host app (livesite,
+     * clients-api), env HTTP_CONNECTION_REUSE_ENABLED. A host without that config keeps the behaviour before.
+     */
+    protected function isConnectionReuseEnabled(): bool
+    {
+        return (bool) config('http-connections.reuse_enabled', false);
     }
 
     private function decodeResponse(ResponseInterface $response): array
