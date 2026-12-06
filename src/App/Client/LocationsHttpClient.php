@@ -96,6 +96,13 @@ class LocationsHttpClient implements LocationsClient, LocationsPlacesClient
     private const MAX_CONNECTION_LIFETIME_SECONDS = 300;
 
     /**
+     * How many idle connections the shared pool keeps (all hosts together). curl's default is 5 and the share has one
+     * pool for the whole worker, so with more than 5 hosts called (livesite, notifications, cashback, payments, ...)
+     * every call closed the oldest connection and the pool kept almost nothing. The host apps use the same number.
+     */
+    private const MAX_CACHED_CONNECTIONS = 32;
+
+    /**
      * Built on the first call and reused: curl keeps the connection to locations open, so later calls (and later
      * requests of a long-running worker, e.g. Octane, with the client bound as a singleton) skip the TCP + TLS
      * handshake, about 15 ms per call measured from a Lambda in the same region.
@@ -599,6 +606,7 @@ class LocationsHttpClient implements LocationsClient, LocationsPlacesClient
 
         $curlOptions = [
             CURLOPT_SHARE => $curlShare,
+            CURLOPT_MAXCONNECTS => self::MAX_CACHED_CONNECTIONS,
         ];
         // Defined by PHP built with curl 7.80+.
         if (defined('CURLOPT_MAXLIFETIME_CONN')) {
