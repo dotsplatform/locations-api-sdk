@@ -32,6 +32,48 @@ class LocationsHttpClientTest extends TestCase
         $this->assertSame(0, $locationsHttpClient->mockHandler->count());
     }
 
+    public function testCurlOptionsExpectThePersistentShareWhenReuseIsEnabled(): void
+    {
+        if (! function_exists('curl_share_init_persistent')) {
+            $this->markTestSkipped('The persistent curl share needs PHP 8.5+.');
+        }
+
+        $curlOptions = $this->makeClientWithConnectionReuse(true)->exposeCurlOptions();
+
+        $this->assertInstanceOf(\CurlSharePersistentHandle::class, $curlOptions[CURLOPT_SHARE]);
+        $this->assertSame(300, $curlOptions[CURLOPT_MAXLIFETIME_CONN]);
+    }
+
+    public function testCurlOptionsExpectNothingWhenReuseIsDisabled(): void
+    {
+        $curlOptions = $this->makeClientWithConnectionReuse(false)->exposeCurlOptions();
+
+        $this->assertSame([], $curlOptions);
+    }
+
+    private function makeClientWithConnectionReuse(bool $connectionReuseEnabled): LocationsHttpClient
+    {
+        return new class($connectionReuseEnabled) extends LocationsHttpClient {
+            public function __construct(
+                private readonly bool $connectionReuseEnabled,
+            ) {
+            }
+
+            protected function isConnectionReuseEnabled(): bool
+            {
+                return $this->connectionReuseEnabled;
+            }
+
+            /**
+             * @return array<int, mixed>
+             */
+            public function exposeCurlOptions(): array
+            {
+                return $this->buildCurlOptions();
+            }
+        };
+    }
+
     /**
      * @param Response[] $responses
      */
