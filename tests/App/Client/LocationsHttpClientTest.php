@@ -42,6 +42,7 @@ class LocationsHttpClientTest extends TestCase
 
         $this->assertInstanceOf(\CurlSharePersistentHandle::class, $curlOptions[CURLOPT_SHARE]);
         $this->assertSame(300, $curlOptions[CURLOPT_MAXLIFETIME_CONN]);
+        $this->assertSame(32, $curlOptions[CURLOPT_MAXCONNECTS]);
     }
 
     public function testCurlOptionsExpectNothingWhenReuseIsDisabled(): void
