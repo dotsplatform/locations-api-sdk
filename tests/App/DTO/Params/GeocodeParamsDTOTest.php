@@ -75,4 +75,47 @@ class GeocodeParamsDTOTest extends TestCase
         $this->assertEquals($data['providerType'], $dto->getProviderType()->value);
         $this->assertEquals($data['withoutCache'], $dto->withoutCache());
     }
+
+    public function testToRequestDataExpectsNearPositionWhenBothCoordinatesAreSet(): void
+    {
+        $dto = GeocodeParamsDTO::fromArray([
+            'accountId' => $this->uuid(),
+            'address' => 'с.Гатне, Новосілки Лісова, 3',
+            'nearLatitude' => 50.3646,
+            'nearLongitude' => 30.4237,
+        ]);
+
+        $requestData = $dto->toRequestData();
+        $this->assertTrue($dto->hasNearPosition());
+        $this->assertEquals(50.3646, $requestData['nearLatitude']);
+        $this->assertEquals(30.4237, $requestData['nearLongitude']);
+    }
+
+    public function testToRequestDataExpectsNoNearPositionWhenOneCoordinateIsMissing(): void
+    {
+        $dto = GeocodeParamsDTO::fromArray([
+            'accountId' => $this->uuid(),
+            'address' => 'address',
+            'nearLatitude' => 50.3646,
+        ]);
+
+        $requestData = $dto->toRequestData();
+        $this->assertFalse($dto->hasNearPosition());
+        $this->assertArrayNotHasKey('nearLatitude', $requestData);
+        $this->assertArrayNotHasKey('nearLongitude', $requestData);
+    }
+
+    public function testCreateNewObjectFromSelfKeepsNearPosition(): void
+    {
+        $dto = GeocodeParamsDTO::fromArray([
+            'accountId' => $this->uuid(),
+            'address' => 'address',
+            'nearLatitude' => 50.3646,
+            'nearLongitude' => 30.4237,
+        ]);
+
+        $dto = GeocodeParamsDTO::fromArray($dto->toArray());
+        $this->assertEquals(50.3646, $dto->getNearLatitude());
+        $this->assertEquals(30.4237, $dto->getNearLongitude());
+    }
 }
