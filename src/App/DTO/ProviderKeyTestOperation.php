@@ -15,4 +15,8 @@ enum ProviderKeyTestOperation: string
     case GEOCODE = 'geocode';
     case REVERSE_GEOCODE = 'reverse_geocode';
     case DISTANCE = 'distance';
+    // Google Places Autocomplete / Here autosuggest
+    case AUTOCOMPLETE = 'autocomplete';
+    // Google Places API (New) Place Details
+    case PLACE_DETAILS = 'place_details';
 }

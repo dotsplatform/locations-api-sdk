@@ -13,7 +13,11 @@ use Dotsplatform\LocationsApiSdk\DTO\ProviderKeyTestOperation;
 /**
  * The answer of the provider to one tested operation, as locations got it.
  * status is the provider's own status (Google: OK, REQUEST_DENIED, ...) or one of locations':
- * HTTP_<code>, TIMEOUT, CONNECTION_ERROR, EMPTY_RESPONSE, NOT_FOUND; the SDK adds LOCATIONS_UNAVAILABLE.
+ * HTTP_<code>, TIMEOUT, CONNECTION_ERROR, EMPTY_RESPONSE, NOT_FOUND, UNSUPPORTED (the provider has no such
+ * operation); the SDK adds LOCATIONS_UNAVAILABLE.
+ *
+ * Autocomplete: suggestionsCount, the first suggestion in address. Place details: rating, userRatingCount, the
+ * place's name and address in address.
  */
 class ProviderKeyTestResultDTO extends DTO
 {
@@ -39,6 +43,12 @@ class ProviderKeyTestResultDTO extends DTO
 
     protected ?int $durationSeconds = null;
 
+    protected ?int $suggestionsCount = null;
+
+    protected ?float $rating = null;
+
+    protected ?int $userRatingCount = null;
+
     public static function fromArray(array $data): static
     {
         if (is_string($data['operation'] ?? null)) {
@@ -49,6 +59,9 @@ class ProviderKeyTestResultDTO extends DTO
         $data['durationSeconds'] = self::toNullableInt($data['durationSeconds'] ?? null);
         $data['latitude'] = self::toNullableFloat($data['latitude'] ?? null);
         $data['longitude'] = self::toNullableFloat($data['longitude'] ?? null);
+        $data['suggestionsCount'] = self::toNullableInt($data['suggestionsCount'] ?? null);
+        $data['rating'] = self::toNullableFloat($data['rating'] ?? null);
+        $data['userRatingCount'] = self::toNullableInt($data['userRatingCount'] ?? null);
 
         return parent::fromArray($data);
     }
@@ -136,5 +149,20 @@ class ProviderKeyTestResultDTO extends DTO
     public function getDurationSeconds(): ?int
     {
         return $this->durationSeconds;
+    }
+
+    public function getSuggestionsCount(): ?int
+    {
+        return $this->suggestionsCount;
+    }
+
+    public function getRating(): ?float
+    {
+        return $this->rating;
+    }
+
+    public function getUserRatingCount(): ?int
+    {
+        return $this->userRatingCount;
     }
 }

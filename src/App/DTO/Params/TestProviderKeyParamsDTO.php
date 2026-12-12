@@ -44,6 +44,10 @@ class TestProviderKeyParamsDTO extends DTO
 
     protected ?float $destinationLongitude = null;
 
+    protected string $autocompleteQuery = '';
+
+    protected string $placeId = '';
+
     public static function fromArray(array $data): static
     {
         if (is_string($data['providerType'] ?? null)) {
@@ -90,6 +94,13 @@ class TestProviderKeyParamsDTO extends DTO
             $data['originLongitude'] = $this->getOriginLongitude();
             $data['destinationLatitude'] = $this->getDestinationLatitude();
             $data['destinationLongitude'] = $this->getDestinationLongitude();
+        }
+        if ($this->hasOperation(ProviderKeyTestOperation::AUTOCOMPLETE)) {
+            $data['autocompleteQuery'] = $this->getAutocompleteQuery();
+            $data['lang'] = $this->getLang();
+        }
+        if ($this->hasOperation(ProviderKeyTestOperation::PLACE_DETAILS)) {
+            $data['placeId'] = $this->getPlaceId();
         }
 
         return $data;
@@ -174,5 +185,15 @@ class TestProviderKeyParamsDTO extends DTO
     public function getDestinationLongitude(): ?float
     {
         return $this->destinationLongitude;
+    }
+
+    public function getAutocompleteQuery(): string
+    {
+        return $this->autocompleteQuery;
+    }
+
+    public function getPlaceId(): string
+    {
+        return $this->placeId;
     }
 }

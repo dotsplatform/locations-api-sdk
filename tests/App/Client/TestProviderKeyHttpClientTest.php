@@ -72,6 +72,59 @@ class TestProviderKeyHttpClientTest extends TestCase
         $this->assertSame(325, $distance->getDurationSeconds());
     }
 
+    public function testTestProviderKeyExpectsAutocompleteAndPlaceDetailsInputsAndResults(): void
+    {
+        $accountId = $this->uuid();
+        $client = $this->makeClientWithMockedResponses([
+            new Response(200, [], json_encode([
+                'results' => [
+                    [
+                        'operation' => 'autocomplete',
+                        'successful' => true,
+                        'status' => 'OK',
+                        'address' => 'вулиця Хрещатик, 1, Київ',
+                        'suggestionsCount' => 5,
+                    ],
+                    [
+                        'operation' => 'place_details',
+                        'successful' => true,
+                        'status' => 'OK',
+                        'address' => 'Google Sydney, 48 Pirrama Rd',
+                        'rating' => 4.2,
+                        'userRatingCount' => 1035,
+                    ],
+                ],
+            ])),
+        ]);
+        $params = TestProviderKeyParamsDTO::fromArray([
+            'accountId' => $accountId,
+            'providerType' => 'google',
+            'apiKey' => 'secret-key',
+            'operations' => ['autocomplete', 'place_details'],
+            'autocompleteQuery' => 'Хрещатик 1',
+            'lang' => 'ua',
+            'placeId' => 'ChIJN1t_tDeuEmsRUsoyG83frY4',
+        ]);
+
+        $results = $client->testProviderKey($params);
+
+        $body = json_decode((string) $this->requestsHistory[0]['request']->getBody(), true);
+        $this->assertSame(['autocomplete', 'place_details'], $body['operations']);
+        $this->assertSame('Хрещатик 1', $body['autocompleteQuery']);
+        $this->assertSame('ua', $body['lang']);
+        $this->assertSame('ChIJN1t_tDeuEmsRUsoyG83frY4', $body['placeId']);
+        $this->assertArrayNotHasKey('address', $body);
+        $this->assertArrayNotHasKey('originLatitude', $body);
+
+        $autocomplete = $results->findByOperation(ProviderKeyTestOperation::AUTOCOMPLETE);
+        $this->assertSame(5, $autocomplete->getSuggestionsCount());
+        $this->assertSame('вулиця Хрещатик, 1, Київ', $autocomplete->getAddress());
+
+        $placeDetails = $results->findByOperation(ProviderKeyTestOperation::PLACE_DETAILS);
+        $this->assertSame(4.2, $placeDetails->getRating());
+        $this->assertSame(1035, $placeDetails->getUserRatingCount());
+    }
+
     public function testTestProviderKeyExpectsLocationsUnavailableOnServerError(): void
     {
         $client = $this->makeClientWithMockedResponses([
