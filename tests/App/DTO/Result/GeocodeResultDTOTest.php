@@ -7,6 +7,7 @@
 
 namespace Tests\App\DTO\Result;
 
+use Dotsplatform\LocationsApiSdk\DTO\GeocodePrecision;
 use Dotsplatform\LocationsApiSdk\DTO\ProviderType;
 use Dotsplatform\LocationsApiSdk\DTO\Results\GeocodeResultDTO;
 use Tests\TestCase;
@@ -82,5 +83,35 @@ class GeocodeResultDTOTest extends TestCase
         );
 
         $this->assertEquals($data['provider'], $dto->getProvider()->value);
+    }
+
+    public function testReadsThePrecision(): void
+    {
+        $dto = GeocodeResultDTO::fromArray([
+            'provider' => ProviderType::VISICOM->value,
+            'position' => ['latitude' => 1, 'longitude' => 2],
+            'precision' => 'street',
+        ]);
+
+        $this->assertSame(GeocodePrecision::STREET, $dto->getPrecision());
+        $this->assertSame('street', $dto->toArray()['precision']);
+        $this->assertSame(GeocodePrecision::STREET, GeocodeResultDTO::fromArray($dto->toArray())->getPrecision());
+    }
+
+    public function testMissingOrUnknownPrecisionIsNull(): void
+    {
+        $withoutPrecision = GeocodeResultDTO::fromArray([
+            'provider' => ProviderType::GOOGLE->value,
+            'position' => ['latitude' => 1, 'longitude' => 2],
+        ]);
+        $unknownPrecision = GeocodeResultDTO::fromArray([
+            'provider' => ProviderType::GOOGLE->value,
+            'position' => ['latitude' => 1, 'longitude' => 2],
+            'precision' => 'building_entrance',
+        ]);
+
+        $this->assertNull($withoutPrecision->getPrecision());
+        $this->assertNull($unknownPrecision->getPrecision());
+        $this->assertNull(GeocodeResultDTO::empty()->getPrecision());
     }
 }
