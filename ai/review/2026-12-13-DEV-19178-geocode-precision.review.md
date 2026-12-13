@@ -31,5 +31,5 @@ No change: one more key is read from the same answer.
 
 ## Release
 
-After merge, tag a new version so livesite can require it. Livesite's branch reads the field with a `method_exists`
-guard, so livesite can also merge first.
+After merge, tag a new version so livesite can require it. Livesite's branch reads the field from `toArray()` (null with an older SDK)
+, so livesite can also merge first.
