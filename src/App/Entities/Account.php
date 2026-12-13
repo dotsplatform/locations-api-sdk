@@ -26,6 +26,9 @@ class Account extends Entity
 
     protected ?ProviderType $mergeDistancesProviderType = null;
 
+    // null: reverse geocoding uses the geocode provider chain (as before the setting existed).
+    protected ?ProviderType $reverseGeocodeProviderType = null;
+
     public static function fromArray(array $data): static
     {
         $data['geoPositionProviderType'] = ProviderType::from($data['geoPositionProviderType']);
@@ -35,6 +38,9 @@ class Account extends Entity
         }
         if (! empty($data['mergeDistancesProviderType'])) {
             $data['mergeDistancesProviderType'] = ProviderType::from($data['mergeDistancesProviderType']);
+        }
+        if (! empty($data['reverseGeocodeProviderType'])) {
+            $data['reverseGeocodeProviderType'] = ProviderType::from($data['reverseGeocodeProviderType']);
         }
 
         return parent::fromArray($data);
@@ -47,6 +53,7 @@ class Account extends Entity
         $data['autocompleteProviderType'] = $this->getAutocompleteProviderType()?->value;
         $data['routeDistancesProviderType'] = $this->getRouteDistancesProviderType()->value;
         $data['mergeDistancesProviderType'] = $this->getMergeDistancesProviderType()?->value;
+        $data['reverseGeocodeProviderType'] = $this->getReverseGeocodeProviderType()?->value;
 
         return $data;
     }
@@ -69,6 +76,11 @@ class Account extends Entity
     public function getMergeDistancesProviderType(): ?ProviderType
     {
         return $this->mergeDistancesProviderType;
+    }
+
+    public function getReverseGeocodeProviderType(): ?ProviderType
+    {
+        return $this->reverseGeocodeProviderType;
     }
 
     public function getId(): string
