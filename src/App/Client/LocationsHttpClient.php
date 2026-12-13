@@ -18,6 +18,7 @@ use Dotsplatform\LocationsApiSdk\DTO\Params\RequestReports\RequestReportsFilterP
 use Dotsplatform\LocationsApiSdk\DTO\Params\RequestReports\RequestReportsSummaryParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\ReverseGeocodeParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\StoreProviderDTO;
+use Dotsplatform\LocationsApiSdk\DTO\Params\TestProviderKeyParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\UpdateGeocodeResultParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\ProviderType;
 use Dotsplatform\LocationsApiSdk\DTO\Results\AutocompleteResponseDTO;
@@ -25,6 +26,7 @@ use Dotsplatform\LocationsApiSdk\DTO\Results\BatchDistanceResults;
 use Dotsplatform\LocationsApiSdk\DTO\Results\DistanceResults;
 use Dotsplatform\LocationsApiSdk\DTO\Results\GeocodeResultDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Results\PlaceDetailsDTO;
+use Dotsplatform\LocationsApiSdk\DTO\Results\ProviderKeyTestResults;
 use Dotsplatform\LocationsApiSdk\DTO\Results\ReverseGeocodeResultDTO;
 use Dotsplatform\LocationsApiSdk\Entities\Account;
 use Dotsplatform\LocationsApiSdk\Entities\City;
@@ -40,7 +42,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use Psr\Http\Message\ResponseInterface;
 
-class LocationsHttpClient implements LocationsClient, LocationsPlacesClient
+class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, LocationsProviderKeysClient
 {
     private const INTERNAL_GATEWAY_TOKEN_HEADER = 'X-Internal-Gateway-Token';
 
@@ -69,6 +71,13 @@ class LocationsHttpClient implements LocationsClient, LocationsPlacesClient
     private const SHOW_AUTOCOMPLETE_DATA = '/accounts/%s/providers/autocomplete-data';
 
     private const STORE_PROVIDER_URL_TEMPLATE = '/accounts/%s/providers/%s';
+
+    private const TEST_PROVIDER_KEY_URL_TEMPLATE = '/accounts/%s/providers/%s/test-key';
+
+    /**
+     * Up to three provider calls, each with locations' own provider timeout.
+     */
+    private const TEST_PROVIDER_KEY_TIMEOUT_SECONDS = 30;
 
     private const PLACE_DETAILS_URL_TEMPLATE = '/accounts/%s/places/%s';
 
@@ -331,6 +340,29 @@ class LocationsHttpClient implements LocationsClient, LocationsPlacesClient
         }
 
         return Provider::fromArray($data);
+    }
+
+    public function testProviderKey(TestProviderKeyParamsDTO $dto): ProviderKeyTestResults
+    {
+        $url = $this->generateUrl(self::TEST_PROVIDER_KEY_URL_TEMPLATE, [
+            $dto->getAccountId(),
+            $dto->getProviderType()->value,
+        ]);
+        try {
+            $response = $this->makeClient()->post($url, [
+                'json' => $dto->toRequestData(),
+                'timeout' => self::TEST_PROVIDER_KEY_TIMEOUT_SECONDS,
+            ]);
+        } catch (Exception|GuzzleException) {
+            return ProviderKeyTestResults::locationsUnavailable($dto->getOperations());
+        }
+
+        $data = $this->decodeResponse($response);
+        if (empty($data['results']) || ! is_array($data['results'])) {
+            return ProviderKeyTestResults::locationsUnavailable($dto->getOperations());
+        }
+
+        return ProviderKeyTestResults::fromArray($data['results']);
     }
 
     public function autoCompleteData(string $accountId): AutocompleteResponseDTO
