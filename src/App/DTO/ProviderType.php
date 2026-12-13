@@ -19,6 +19,9 @@ enum ProviderType: string
     // Our own Photon (OSM, Ukraine): reverse geocoding (point → address) only.
     case PHOTON = 'photon';
 
+    // A confirmed point of the locations address book (DEV-19222): a geocode result source only, like MANUAL.
+    case ADDRESS_BOOK = 'address_book';
+
     public static function getGeocodeProviderTypes(): array
     {
         return [
@@ -35,6 +38,7 @@ enum ProviderType: string
             self::GOOGLE,
             self::VISICOM,
             self::MANUAL,
+            self::ADDRESS_BOOK,
         ];
     }
 
