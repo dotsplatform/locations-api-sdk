@@ -9,6 +9,7 @@ namespace Dotsplatform\LocationsApiSdk\DTO\Results;
 
 use Dots\Data\DTO;
 use Dots\Distance\Position;
+use Dotsplatform\LocationsApiSdk\DTO\GeocodePrecision;
 use Dotsplatform\LocationsApiSdk\DTO\ProviderType;
 
 class GeocodeResultDTO extends DTO
@@ -19,6 +20,9 @@ class GeocodeResultDTO extends DTO
 
     protected ?int $geocodedTime = null;
 
+    // How precise the point is; null when the locations service did not tell (an older release or an unknown value)
+    protected ?GeocodePrecision $precision = null;
+
     public static function fromArray(array $data): static
     {
         if (! empty($data['provider'])) {
@@ -27,6 +31,7 @@ class GeocodeResultDTO extends DTO
         if (! empty($data['position'])) {
             $data['position'] = Position::fromArray($data['position']);
         }
+        $data['precision'] = self::parsePrecision($data['precision'] ?? null);
 
         return parent::fromArray($data);
     }
@@ -35,13 +40,34 @@ class GeocodeResultDTO extends DTO
     {
         $data = parent::toArray();
         $data['provider'] = $this->getProvider()?->value;
+        $data['precision'] = $this->getPrecision()?->value;
 
         return $data;
+    }
+
+    /**
+     * A value this SDK does not know yet is read as unknown, so a newer locations release never breaks the caller.
+     */
+    private static function parsePrecision(mixed $precision): ?GeocodePrecision
+    {
+        if ($precision instanceof GeocodePrecision) {
+            return $precision;
+        }
+        if (! is_string($precision)) {
+            return null;
+        }
+
+        return GeocodePrecision::tryFrom($precision);
     }
 
     public function getProvider(): ?ProviderType
     {
         return $this->provider;
+    }
+
+    public function getPrecision(): ?GeocodePrecision
+    {
+        return $this->precision;
     }
 
     public function getGeocodedTime(): ?int

@@ -65,4 +65,62 @@ class UpdateGeocodeResultParamsDTOTest extends TestCase
 
         $this->assertEquals($data['accountId'], $dto->getAccountId());
     }
+
+    public function testToRequestDataExpectsNearPositionWhenBothCoordinatesAreSet(): void
+    {
+        $dto = UpdateGeocodeResultParamsDTO::fromArray([
+            'accountId' => $this->uuid(),
+            'address' => 'Новосілки, вул. Лісова, 3',
+            'position' => [
+                'latitude' => 50.4521,
+                'longitude' => 30.2812,
+            ],
+            'nearLatitude' => 50.4501,
+            'nearLongitude' => 30.5234,
+        ]);
+
+        $requestData = $dto->toRequestData();
+        $this->assertTrue($dto->hasNearPosition());
+        $this->assertEquals(50.4501, $requestData['nearLatitude']);
+        $this->assertEquals(30.5234, $requestData['nearLongitude']);
+    }
+
+    public function testToRequestDataExpectsNoNearPositionWhenOneCoordinateIsMissing(): void
+    {
+        $dto = UpdateGeocodeResultParamsDTO::fromArray([
+            'accountId' => $this->uuid(),
+            'address' => 'address',
+            'position' => [
+                'latitude' => 1,
+                'longitude' => 2,
+            ],
+            'nearLongitude' => 30.5234,
+        ]);
+
+        $requestData = $dto->toRequestData();
+        $this->assertFalse($dto->hasNearPosition());
+        $this->assertArrayNotHasKey('nearLatitude', $requestData);
+        $this->assertArrayNotHasKey('nearLongitude', $requestData);
+    }
+
+    public function testCreateNewObjectFromSelfKeepsNearPosition(): void
+    {
+        $data = [
+            'accountId' => $this->uuid(),
+            'address' => 'address',
+            'position' => [
+                'latitude' => 1,
+                'longitude' => 2,
+            ],
+            'nearLatitude' => 50.4501,
+            'nearLongitude' => 30.5234,
+        ];
+
+        $dto = UpdateGeocodeResultParamsDTO::fromArray(
+            UpdateGeocodeResultParamsDTO::fromArray($data)->toArray(),
+        );
+
+        $this->assertEquals(50.4501, $dto->getNearLatitude());
+        $this->assertEquals(30.5234, $dto->getNearLongitude());
+    }
 }
