@@ -16,6 +16,9 @@ enum ProviderType: string
     case GRAPH_HOPPER = 'graph_hopper';
     case MANUAL = 'manual';
 
+    // Our own Photon (OSM, Ukraine): reverse geocoding (point → address) only.
+    case PHOTON = 'photon';
+
     public static function getGeocodeProviderTypes(): array
     {
         return [
@@ -43,6 +46,19 @@ enum ProviderType: string
             self::VISICOM,
             self::BY_AIR,
             self::GRAPH_HOPPER,
+        ];
+    }
+
+    /**
+     * What an account may choose for reverse geocoding: the geocode providers plus Photon.
+     */
+    public static function getReverseGeocodeProviderTypes(): array
+    {
+        return [
+            self::PHOTON,
+            self::HERE,
+            self::GOOGLE,
+            self::VISICOM,
         ];
     }
 

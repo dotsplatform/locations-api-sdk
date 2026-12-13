@@ -7,7 +7,6 @@
 
 namespace Tests\App\Entities;
 
-
 use Dotsplatform\LocationsApiSdk\DTO\ProviderType;
 use Dotsplatform\LocationsApiSdk\Entities\Account;
 use Tests\TestCase;
@@ -71,5 +70,47 @@ class AccountTest extends TestCase
         $this->assertEquals($data['geoPositionProviderType'], $dto->getGeoPositionProviderType()->value);
         $this->assertEquals($data['autocompleteProviderType'], $dto->getAutocompleteProviderType()->value);
         $this->assertEquals($data['routeDistancesProviderType'], $dto->getRouteDistancesProviderType()->value);
+    }
+
+    public function testReverseGeocodeProviderTypeIsNullByDefault(): void
+    {
+        $dto = Account::fromArray([
+            'id' => $this->uuid(),
+            'name' => $this->uuid(),
+            'region' => $this->uuid(),
+            'geoPositionProviderType' => ProviderType::HERE->value,
+            'routeDistancesProviderType' => ProviderType::GOOGLE->value,
+        ]);
+
+        $this->assertNull($dto->getReverseGeocodeProviderType());
+        $this->assertArrayHasKey('reverseGeocodeProviderType', $dto->toArray());
+        $this->assertNull($dto->toArray()['reverseGeocodeProviderType']);
+    }
+
+    public function testPhotonReverseGeocodeProviderTypeSurvivesToArray(): void
+    {
+        $data = [
+            'id' => $this->uuid(),
+            'name' => $this->uuid(),
+            'region' => 'ua',
+            'geoPositionProviderType' => ProviderType::HERE->value,
+            'routeDistancesProviderType' => ProviderType::GOOGLE->value,
+            'reverseGeocodeProviderType' => ProviderType::PHOTON->value,
+        ];
+
+        $dto = Account::fromArray(
+            Account::fromArray($data)->toArray(),
+        );
+
+        $this->assertSame(ProviderType::PHOTON, $dto->getReverseGeocodeProviderType());
+        $this->assertSame('photon', $dto->toArray()['reverseGeocodeProviderType']);
+    }
+
+    public function testPhotonIsOnlyAReverseGeocodeProvider(): void
+    {
+        $this->assertContains(ProviderType::PHOTON, ProviderType::getReverseGeocodeProviderTypes());
+        $this->assertNotContains(ProviderType::PHOTON, ProviderType::getGeocodeProviderTypes());
+        $this->assertNotContains(ProviderType::PHOTON, ProviderType::getDistanceProviderTypes());
+        $this->assertNotContains(ProviderType::PHOTON, ProviderType::getAutocompleteProviderTypes());
     }
 }
