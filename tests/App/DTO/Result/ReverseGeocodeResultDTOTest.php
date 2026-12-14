@@ -82,4 +82,15 @@ class ReverseGeocodeResultDTOTest extends TestCase
 
         $this->assertEquals($data['address'], $dto->getAddress());
     }
+
+    public function testUnknownProviderExpectsNullInsteadOfAnError(): void
+    {
+        $dto = ReverseGeocodeResultDTO::fromArray([
+            'provider' => 'some_future_provider',
+            'address' => 'Тестове, вулиця Тестова, 12',
+        ]);
+
+        $this->assertNull($dto->getProvider());
+        $this->assertTrue($dto->isValid());
+    }
 }

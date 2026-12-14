@@ -16,7 +16,8 @@ enum ProviderType: string
     case GRAPH_HOPPER = 'graph_hopper';
     case MANUAL = 'manual';
 
-    // Our own Photon (OSM, Ukraine): reverse geocoding (point → address) only.
+    // Our own Photon (OSM, Ukraine): reverse geocoding (point → address), the first forward geocode provider and,
+    // since DEV-19257, address suggestions (autocomplete) served by the locations service itself.
     case PHOTON = 'photon';
 
     // A confirmed point of the locations address book (DEV-19222): a geocode result source only, like MANUAL.
@@ -66,11 +67,17 @@ enum ProviderType: string
         ];
     }
 
+    /**
+     * What an account may choose for address suggestions. Photon (DEV-19257): the locations service answers the
+     * suggestions itself (LocationsAutocompleteClient); HERE / Google: the caller asks the provider with the keys of
+     * autoCompleteData().
+     */
     public static function getAutocompleteProviderTypes(): array
     {
         return [
             self::HERE,
             self::GOOGLE,
+            self::PHOTON,
         ];
     }
 }

@@ -106,11 +106,26 @@ class AccountTest extends TestCase
         $this->assertSame('photon', $dto->toArray()['reverseGeocodeProviderType']);
     }
 
-    public function testPhotonIsOnlyAReverseGeocodeProvider(): void
+    public function testPhotonIsAReverseGeocodeAndAutocompleteProviderOnly(): void
     {
         $this->assertContains(ProviderType::PHOTON, ProviderType::getReverseGeocodeProviderTypes());
+        // DEV-19257: the locations service answers the suggestions itself.
+        $this->assertContains(ProviderType::PHOTON, ProviderType::getAutocompleteProviderTypes());
         $this->assertNotContains(ProviderType::PHOTON, ProviderType::getGeocodeProviderTypes());
         $this->assertNotContains(ProviderType::PHOTON, ProviderType::getDistanceProviderTypes());
-        $this->assertNotContains(ProviderType::PHOTON, ProviderType::getAutocompleteProviderTypes());
+    }
+
+    public function testPhotonAutocompleteProviderExpectsRoundTrip(): void
+    {
+        $dto = Account::fromArray(Account::fromArray([
+            'id' => $this->uuid(),
+            'name' => 'Test account',
+            'region' => 'ua',
+            'geoPositionProviderType' => 'here',
+            'autocompleteProviderType' => 'photon',
+            'routeDistancesProviderType' => 'here',
+        ])->toArray());
+
+        $this->assertSame(ProviderType::PHOTON, $dto->getAutocompleteProviderType());
     }
 }

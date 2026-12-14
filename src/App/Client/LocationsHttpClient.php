@@ -8,6 +8,8 @@
 namespace Dotsplatform\LocationsApiSdk\Client;
 
 use Dotsplatform\LocationsApiSdk\DTO\Params\AddressBook\StoreCourierStopsParamsDTO;
+use Dotsplatform\LocationsApiSdk\DTO\Params\AddressBook\StoreCustomerPinsParamsDTO;
+use Dotsplatform\LocationsApiSdk\DTO\Params\AutocompleteParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\CheckPositionInPolygonParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\FilterPolygonsForPositionParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\GeocodeParamsDTO;
@@ -23,6 +25,8 @@ use Dotsplatform\LocationsApiSdk\DTO\Params\TestProviderKeyParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\UpdateGeocodeResultParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\ProviderType;
 use Dotsplatform\LocationsApiSdk\DTO\Results\AddressBook\StoreCourierStopsResultDTO;
+use Dotsplatform\LocationsApiSdk\DTO\Results\AddressBook\StoreCustomerPinsResultDTO;
+use Dotsplatform\LocationsApiSdk\DTO\Results\Autocomplete\AutocompleteSuggestionsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Results\AutocompleteResponseDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Results\BatchDistanceResults;
 use Dotsplatform\LocationsApiSdk\DTO\Results\DistanceResults;
@@ -44,11 +48,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use Psr\Http\Message\ResponseInterface;
 
-class LocationsHttpClient implements
-    LocationsClient,
-    LocationsPlacesClient,
-    LocationsProviderKeysClient,
-    LocationsAddressBookClient
+class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, LocationsProviderKeysClient, LocationsAddressBookClient, LocationsAutocompleteClient
 {
     private const INTERNAL_GATEWAY_TOKEN_HEADER = 'X-Internal-Gateway-Token';
 
@@ -75,6 +75,16 @@ class LocationsHttpClient implements
     private const SHOW_PROVIDER_URL_TEMPLATE = '/accounts/%s/providers/%s';
 
     private const SHOW_AUTOCOMPLETE_DATA = '/accounts/%s/providers/autocomplete-data';
+
+    private const AUTOCOMPLETE_URL_TEMPLATE = '/accounts/%s/autocomplete';
+
+    /**
+     * A suggestion is asked while the customer types: locations gives Photon ~0.4 s, so a slower answer is dropped
+     * and the caller may ask the paid fallback provider instead of making the customer wait.
+     */
+    private const AUTOCOMPLETE_TIMEOUT_SECONDS = 1.5;
+
+    private const AUTOCOMPLETE_CONNECT_TIMEOUT_SECONDS = 0.5;
 
     private const STORE_PROVIDER_URL_TEMPLATE = '/accounts/%s/providers/%s';
 
@@ -107,9 +117,11 @@ class LocationsHttpClient implements
 
     private const STORE_ADDRESS_BOOK_COURIER_STOPS_URL = '/address-book/courier-stops';
 
+    private const STORE_ADDRESS_BOOK_CUSTOMER_PINS_URL = '/address-book/customer-pins';
+
     /**
-     * A batch of 500 stops is a few indexed queries on the locations side; the default timeout is the same as for
-     * every other call.
+     * A batch of 500 stops (or customer pins) is a few indexed queries on the locations side; the default timeout is
+     * the same as for every other call.
      */
     private const STORE_ADDRESS_BOOK_COURIER_STOPS_TIMEOUT_SECONDS = 30;
 
@@ -397,6 +409,29 @@ class LocationsHttpClient implements
         return AutocompleteResponseDTO::fromArray($data);
     }
 
+    public function autocomplete(AutocompleteParamsDTO $dto): AutocompleteSuggestionsDTO
+    {
+        $url = $this->generateUrl(self::AUTOCOMPLETE_URL_TEMPLATE, [
+            $dto->getAccountId(),
+        ]);
+        try {
+            $response = $this->makeClient()->get($url, [
+                'query' => $dto->toRequestData(),
+                'timeout' => self::AUTOCOMPLETE_TIMEOUT_SECONDS,
+                'connect_timeout' => self::AUTOCOMPLETE_CONNECT_TIMEOUT_SECONDS,
+            ]);
+        } catch (Exception|GuzzleException) {
+            return AutocompleteSuggestionsDTO::failed();
+        }
+
+        $data = $this->decodeResponse($response);
+        if (! array_key_exists('suggestions', $data)) {
+            return AutocompleteSuggestionsDTO::failed();
+        }
+
+        return AutocompleteSuggestionsDTO::fromArray($data);
+    }
+
     public function placeDetails(string $accountId, string $placeId): PlaceDetailsDTO
     {
         $url = $this->generateUrl(self::PLACE_DETAILS_URL_TEMPLATE, [
@@ -497,6 +532,30 @@ class LocationsHttpClient implements
         }
 
         return StoreCourierStopsResultDTO::fromArray([
+            'received' => (int) $data['received'],
+            'stored' => (int) ($data['stored'] ?? 0),
+            'skipped' => (int) ($data['skipped'] ?? 0),
+        ]);
+    }
+
+    public function storeAddressBookCustomerPins(StoreCustomerPinsParamsDTO $dto): ?StoreCustomerPinsResultDTO
+    {
+        $url = $this->generateUrl(self::STORE_ADDRESS_BOOK_CUSTOMER_PINS_URL);
+        try {
+            $response = $this->makeClient()->post($url, [
+                'json' => $dto->toRequestData(),
+                'timeout' => self::STORE_ADDRESS_BOOK_COURIER_STOPS_TIMEOUT_SECONDS,
+            ]);
+        } catch (Exception|GuzzleException) {
+            return null;
+        }
+
+        $data = $this->decodeResponse($response);
+        if (! isset($data['received'])) {
+            return null;
+        }
+
+        return StoreCustomerPinsResultDTO::fromArray([
             'received' => (int) $data['received'],
             'stored' => (int) ($data['stored'] ?? 0),
             'skipped' => (int) ($data['skipped'] ?? 0),
