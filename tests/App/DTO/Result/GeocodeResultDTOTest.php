@@ -114,4 +114,30 @@ class GeocodeResultDTOTest extends TestCase
         $this->assertNull($unknownPrecision->getPrecision());
         $this->assertNull(GeocodeResultDTO::empty()->getPrecision());
     }
+
+    public function testReadsTheAddressBookProvider(): void
+    {
+        $dto = GeocodeResultDTO::fromArray([
+            'provider' => 'address_book',
+            'position' => ['latitude' => 1, 'longitude' => 2],
+        ]);
+
+        $this->assertSame(ProviderType::ADDRESS_BOOK, $dto->getProvider());
+        $this->assertSame('address_book', $dto->toArray()['provider']);
+    }
+
+    public function testAnUnknownOrMissingProviderIsNull(): void
+    {
+        $unknownProvider = GeocodeResultDTO::fromArray([
+            'provider' => 'some_future_source',
+            'position' => ['latitude' => 1, 'longitude' => 2],
+        ]);
+        $withoutProvider = GeocodeResultDTO::fromArray([
+            'position' => ['latitude' => 1, 'longitude' => 2],
+        ]);
+
+        $this->assertNull($unknownProvider->getProvider());
+        $this->assertTrue($unknownProvider->isValid());
+        $this->assertNull($withoutProvider->getProvider());
+    }
 }

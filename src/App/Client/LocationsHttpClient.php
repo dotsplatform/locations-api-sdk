@@ -7,6 +7,7 @@
 
 namespace Dotsplatform\LocationsApiSdk\Client;
 
+use Dotsplatform\LocationsApiSdk\DTO\Params\AddressBook\StoreCourierStopsParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\CheckPositionInPolygonParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\FilterPolygonsForPositionParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\GeocodeParamsDTO;
@@ -21,6 +22,7 @@ use Dotsplatform\LocationsApiSdk\DTO\Params\StoreProviderDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\TestProviderKeyParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\UpdateGeocodeResultParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\ProviderType;
+use Dotsplatform\LocationsApiSdk\DTO\Results\AddressBook\StoreCourierStopsResultDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Results\AutocompleteResponseDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Results\BatchDistanceResults;
 use Dotsplatform\LocationsApiSdk\DTO\Results\DistanceResults;
@@ -42,7 +44,11 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use Psr\Http\Message\ResponseInterface;
 
-class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, LocationsProviderKeysClient
+class LocationsHttpClient implements
+    LocationsClient,
+    LocationsPlacesClient,
+    LocationsProviderKeysClient,
+    LocationsAddressBookClient
 {
     private const INTERNAL_GATEWAY_TOKEN_HEADER = 'X-Internal-Gateway-Token';
 
@@ -98,6 +104,14 @@ class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, Loc
     private const REQUEST_REPORTS_URL = '/request-reports';
 
     private const REQUEST_REPORTS_SUMMARY_URL = '/request-reports/summary';
+
+    private const STORE_ADDRESS_BOOK_COURIER_STOPS_URL = '/address-book/courier-stops';
+
+    /**
+     * A batch of 500 stops is a few indexed queries on the locations side; the default timeout is the same as for
+     * every other call.
+     */
+    private const STORE_ADDRESS_BOOK_COURIER_STOPS_TIMEOUT_SECONDS = 30;
 
     /**
      * A shared connection is replaced at least this often, so a rotated API Gateway IP is picked up.
@@ -463,6 +477,30 @@ class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, Loc
             ]);
         } catch (Exception|GuzzleException) {
         }
+    }
+
+    public function storeAddressBookCourierStops(StoreCourierStopsParamsDTO $dto): ?StoreCourierStopsResultDTO
+    {
+        $url = $this->generateUrl(self::STORE_ADDRESS_BOOK_COURIER_STOPS_URL);
+        try {
+            $response = $this->makeClient()->post($url, [
+                'json' => $dto->toRequestData(),
+                'timeout' => self::STORE_ADDRESS_BOOK_COURIER_STOPS_TIMEOUT_SECONDS,
+            ]);
+        } catch (Exception|GuzzleException) {
+            return null;
+        }
+
+        $data = $this->decodeResponse($response);
+        if (! isset($data['received'])) {
+            return null;
+        }
+
+        return StoreCourierStopsResultDTO::fromArray([
+            'received' => (int) $data['received'],
+            'stored' => (int) ($data['stored'] ?? 0),
+            'skipped' => (int) ($data['skipped'] ?? 0),
+        ]);
     }
 
     public function distanceData(string $accountId, GetDistanceDataParamsDTO $dto): DistanceResults
