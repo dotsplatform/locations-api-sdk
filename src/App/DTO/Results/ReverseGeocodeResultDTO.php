@@ -28,9 +28,7 @@ class ReverseGeocodeResultDTO extends DTO
 
     public static function fromArray(array $data): static
     {
-        if (! empty($data['provider'])) {
-            $data['provider'] = ProviderType::from($data['provider']);
-        }
+        $data['provider'] = self::parseProvider($data['provider'] ?? null);
 
         return parent::fromArray($data);
     }
@@ -41,6 +39,22 @@ class ReverseGeocodeResultDTO extends DTO
         $data['provider'] = $this->getProvider()?->value;
 
         return $data;
+    }
+
+    /**
+     * A provider this SDK does not know yet is read as unknown (null): a newer locations release that answers with a
+     * new source never breaks the caller.
+     */
+    private static function parseProvider(mixed $provider): ?ProviderType
+    {
+        if ($provider instanceof ProviderType) {
+            return $provider;
+        }
+        if (! is_string($provider) || $provider === '') {
+            return null;
+        }
+
+        return ProviderType::tryFrom($provider);
     }
 
     public function getProvider(): ?ProviderType

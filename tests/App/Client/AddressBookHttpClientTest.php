@@ -10,6 +10,8 @@ namespace Tests\App\Client;
 use Dotsplatform\LocationsApiSdk\Client\LocationsHttpClient;
 use Dotsplatform\LocationsApiSdk\DTO\Params\AddressBook\CourierStopDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\AddressBook\StoreCourierStopsParamsDTO;
+use Dotsplatform\LocationsApiSdk\DTO\Params\AddressBook\CustomerPinDTO;
+use Dotsplatform\LocationsApiSdk\DTO\Params\AddressBook\StoreCustomerPinsParamsDTO;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -77,6 +79,54 @@ class AddressBookHttpClientTest extends TestCase
         $result = $client->storeAddressBookCourierStops(new StoreCourierStopsParamsDTO([
             $this->makeCourierStop('order-1'),
         ]));
+
+        $this->assertNull($result);
+    }
+
+    public function testStoreCustomerPinsExpectsItemsInBodyAndCountsParsed(): void
+    {
+        $client = $this->makeClientWithMockedResponses([
+            new Response(200, [], json_encode(['received' => 1, 'stored' => 1, 'skipped' => 0])),
+        ]);
+
+        $result = $client->storeAddressBookCustomerPins(new StoreCustomerPinsParamsDTO([
+            CustomerPinDTO::fromArray([
+                'orderId' => 'order-1',
+                'accountId' => 'account-1',
+                'address' => 'Тестове, вулиця Тестова, 12',
+                'nearLatitude' => 50.45,
+                'nearLongitude' => 30.52,
+                'latitude' => 50.441,
+                'longitude' => 30.522,
+                'deliveredAt' => 1800000000,
+            ]),
+        ]));
+
+        $request = $this->requestsHistory[0]['request'];
+        $this->assertSame('POST', $request->getMethod());
+        $this->assertSame('/address-book/customer-pins', $request->getUri()->getPath());
+        $body = json_decode((string) $request->getBody(), true);
+        $this->assertSame([
+            'orderId' => 'order-1',
+            'accountId' => 'account-1',
+            'address' => 'Тестове, вулиця Тестова, 12',
+            'nearLatitude' => 50.45,
+            'nearLongitude' => 30.52,
+            'latitude' => 50.441,
+            'longitude' => 30.522,
+            'deliveredAt' => 1800000000,
+        ], $body['items'][0]);
+        $this->assertSame(1, $result->getReceived());
+        $this->assertSame(1, $result->getStored());
+    }
+
+    public function testStoreCustomerPinsExpectsNullWhenLocationsFails(): void
+    {
+        $client = $this->makeClientWithMockedResponses([
+            new Response(500, [], 'error'),
+        ]);
+
+        $result = $client->storeAddressBookCustomerPins(new StoreCustomerPinsParamsDTO([]));
 
         $this->assertNull($result);
     }
