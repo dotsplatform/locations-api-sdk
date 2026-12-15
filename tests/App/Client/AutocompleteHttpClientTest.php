@@ -79,6 +79,45 @@ class AutocompleteHttpClientTest extends TestCase
         $this->assertSame(GeocodePrecision::HOUSE, $house->getPrecision());
     }
 
+    public function testAutocompleteExpectsPlaceNameKeptApartFromTheStreet(): void
+    {
+        $client = $this->makeClientWithMockedResponses([
+            new Response(200, [], json_encode([
+                'suggestions' => [
+                    [
+                        'title' => 'Ліцей № 15, вулиця Тестова, Тестове',
+                        'street' => 'вулиця Тестова',
+                        'houseNumber' => '',
+                        'locality' => 'Тестове',
+                        'latitude' => 50.441,
+                        'longitude' => 30.522,
+                        'precision' => 'house',
+                        'placeName' => 'Ліцей № 15',
+                    ],
+                    [
+                        'title' => 'вулиця Тестова, Тестове',
+                        'street' => 'вулиця Тестова',
+                        'houseNumber' => '',
+                        'locality' => 'Тестове',
+                        'latitude' => 50.442,
+                        'longitude' => 30.523,
+                        'precision' => 'street',
+                    ],
+                ],
+                'failed' => false,
+            ])),
+        ]);
+
+        $result = $client->autocomplete($this->makeParams());
+
+        $place = $result->getSuggestions()[0];
+        $this->assertSame('Ліцей № 15', $place->getPlaceName());
+        $this->assertSame('вулиця Тестова', $place->getStreet());
+        $this->assertSame('', $place->getHouseNumber());
+        $this->assertSame('Ліцей № 15', $place->toArray()['placeName']);
+        $this->assertSame('', $result->getSuggestions()[1]->getPlaceName());
+    }
+
     public function testAutocompleteExpectsNotFailedEmptyAnswerWhenNothingFound(): void
     {
         $client = $this->makeClientWithMockedResponses([
