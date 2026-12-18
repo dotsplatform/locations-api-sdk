@@ -26,6 +26,7 @@ use Dotsplatform\LocationsApiSdk\DTO\Params\UpdateGeocodeResultParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\ProviderType;
 use Dotsplatform\LocationsApiSdk\DTO\Results\AddressBook\StoreCourierStopsResultDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Results\AddressBook\StoreCustomerPinsResultDTO;
+use Dotsplatform\LocationsApiSdk\DTO\Results\Autocomplete\AccountAutocompleteSuggestionsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Results\Autocomplete\AutocompleteSuggestionsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Results\AutocompleteResponseDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Results\BatchDistanceResults;
@@ -48,7 +49,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use Psr\Http\Message\ResponseInterface;
 
-class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, LocationsProviderKeysClient, LocationsAddressBookClient, LocationsAutocompleteClient
+class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, LocationsProviderKeysClient, LocationsAddressBookClient, LocationsAutocompleteClient, LocationsAccountAutocompleteClient
 {
     private const INTERNAL_GATEWAY_TOKEN_HEADER = 'X-Internal-Gateway-Token';
 
@@ -85,6 +86,16 @@ class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, Loc
     private const AUTOCOMPLETE_TIMEOUT_SECONDS = 1.5;
 
     private const AUTOCOMPLETE_CONNECT_TIMEOUT_SECONDS = 0.5;
+
+    private const string ACCOUNT_AUTOCOMPLETE_URL_TEMPLATE = '/accounts/%s/address-suggestions';
+
+    /**
+     * Longer than AUTOCOMPLETE_TIMEOUT_SECONDS: locations may answer from a paid provider (Google / HERE), which is
+     * slower than our own Photon.
+     */
+    private const float ACCOUNT_AUTOCOMPLETE_TIMEOUT_SECONDS = 3.0;
+
+    private const float ACCOUNT_AUTOCOMPLETE_CONNECT_TIMEOUT_SECONDS = 0.5;
 
     private const STORE_PROVIDER_URL_TEMPLATE = '/accounts/%s/providers/%s';
 
@@ -430,6 +441,29 @@ class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, Loc
         }
 
         return AutocompleteSuggestionsDTO::fromArray($data);
+    }
+
+    public function accountAutocomplete(AutocompleteParamsDTO $dto): AccountAutocompleteSuggestionsDTO
+    {
+        $url = $this->generateUrl(self::ACCOUNT_AUTOCOMPLETE_URL_TEMPLATE, [
+            $dto->getAccountId(),
+        ]);
+        try {
+            $response = $this->makeClient()->get($url, [
+                'query' => $dto->toRequestData(),
+                'timeout' => self::ACCOUNT_AUTOCOMPLETE_TIMEOUT_SECONDS,
+                'connect_timeout' => self::ACCOUNT_AUTOCOMPLETE_CONNECT_TIMEOUT_SECONDS,
+            ]);
+        } catch (Exception|GuzzleException) {
+            return AccountAutocompleteSuggestionsDTO::failed();
+        }
+
+        $data = $this->decodeResponse($response);
+        if (! array_key_exists('suggestions', $data)) {
+            return AccountAutocompleteSuggestionsDTO::failed();
+        }
+
+        return AccountAutocompleteSuggestionsDTO::fromArray($data);
     }
 
     public function placeDetails(string $accountId, string $placeId): PlaceDetailsDTO
