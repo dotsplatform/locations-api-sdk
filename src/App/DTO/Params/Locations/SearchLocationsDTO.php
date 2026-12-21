@@ -10,6 +10,7 @@ namespace Dotsplatform\LocationsApiSdk\DTO\Params\Locations;
 
 use Dots\Data\DTO;
 use Dots\Distance\Position;
+use Dotsplatform\LocationsApiSdk\DTO\LocationNameSource;
 use Dotsplatform\LocationsApiSdk\DTO\LocationSource;
 
 class SearchLocationsDTO extends DTO
@@ -20,7 +21,11 @@ class SearchLocationsDTO extends DTO
 
     protected ?Position $position;
 
+    protected ?LocationsBoundingBoxDTO $boundingBox = null;
+
     protected ?LocationSource $source;
+
+    protected ?LocationNameSource $nameSource = null;
 
     protected ?string $lang = null;
 
@@ -34,6 +39,10 @@ class SearchLocationsDTO extends DTO
     {
         if (isset($data['position'])) {
             $data['position'] = Position::fromArray($data['position']);
+        }
+
+        if (isset($data['boundingBox']) && is_array($data['boundingBox'])) {
+            $data['boundingBox'] = LocationsBoundingBoxDTO::fromArray($data['boundingBox']);
         }
 
         return parent::fromArray($data);
@@ -54,9 +63,19 @@ class SearchLocationsDTO extends DTO
         return $this->position;
     }
 
+    public function getBoundingBox(): ?LocationsBoundingBoxDTO
+    {
+        return $this->boundingBox;
+    }
+
     public function getSource(): ?LocationSource
     {
         return $this->source;
+    }
+
+    public function getNameSource(): ?LocationNameSource
+    {
+        return $this->nameSource;
     }
 
     public function getLang(): ?string

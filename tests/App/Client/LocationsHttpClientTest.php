@@ -8,6 +8,7 @@
 namespace Tests\App\Client;
 
 use Dotsplatform\LocationsApiSdk\Client\LocationsHttpClient;
+use Dotsplatform\LocationsApiSdk\DTO\Params\Locations\SampleLocationsDTO;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -50,6 +51,37 @@ class LocationsHttpClientTest extends TestCase
         $curlOptions = $this->makeClientWithConnectionReuse(false)->exposeCurlOptions();
 
         $this->assertSame([], $curlOptions);
+    }
+
+    public function testSampleLocationsExpectsLimitFlagParsed(): void
+    {
+        $locationsHttpClient = $this->makeClientWithMockedResponses([
+            new Response(200, [], json_encode(['locations' => [], 'isLimitReached' => true])),
+        ]);
+
+        $sample = $locationsHttpClient->sampleLocations($this->makeSampleLocationsDTO());
+
+        $this->assertCount(0, $sample->getLocations());
+        $this->assertTrue($sample->isLimitReached());
+    }
+
+    public function testSampleLocationsWhenLocationsFailsExpectsEmptySample(): void
+    {
+        $locationsHttpClient = $this->makeClientWithMockedResponses([new Response(404)]);
+
+        $sample = $locationsHttpClient->sampleLocations($this->makeSampleLocationsDTO());
+
+        $this->assertCount(0, $sample->getLocations());
+        $this->assertFalse($sample->isLimitReached());
+    }
+
+    private function makeSampleLocationsDTO(): SampleLocationsDTO
+    {
+        return SampleLocationsDTO::fromArray([
+            'geoCityId' => 'geo-city-id',
+            'boundingBox' => ['south' => 50.4, 'west' => 30.4, 'north' => 50.5, 'east' => 30.6],
+            'limit' => 1000,
+        ]);
     }
 
     private function makeClientWithConnectionReuse(bool $connectionReuseEnabled): LocationsHttpClient
