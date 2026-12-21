@@ -7,6 +7,8 @@
 
 namespace Dotsplatform\LocationsApiSdk\Client;
 
+use Dotsplatform\LocationsApiSdk\DTO\Params\Locations\SampleLocationsDTO;
+use Dotsplatform\LocationsApiSdk\DTO\Results\LocationsSampleDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\AddressBook\StoreCourierStopsParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\AddressBook\StoreCustomerPinsParamsDTO;
 use Dotsplatform\LocationsApiSdk\DTO\Params\AutocompleteParamsDTO;
@@ -49,7 +51,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use Psr\Http\Message\ResponseInterface;
 
-class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, LocationsProviderKeysClient, LocationsAddressBookClient, LocationsAutocompleteClient, LocationsAccountAutocompleteClient
+class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, LocationsProviderKeysClient, LocationsAddressBookClient, LocationsAutocompleteClient, LocationsAccountAutocompleteClient, LocationsSamplesClient
 {
     private const INTERNAL_GATEWAY_TOKEN_HEADER = 'X-Internal-Gateway-Token';
 
@@ -60,6 +62,8 @@ class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, Loc
     private const STORE_GEO_CITY_URL_TEMPLATE = '/geo-cities';
 
     private const SEARCH_LOCATIONS_URL_TEMPLATE = '/locations';
+
+    private const string SAMPLE_LOCATIONS_URL_TEMPLATE = '/location-samples';
 
     private const SHOW_LOCATION_URL_TEMPLATE = '/locations/%s';
 
@@ -216,6 +220,24 @@ class LocationsHttpClient implements LocationsClient, LocationsPlacesClient, Loc
         }
 
         return LocationsList::fromArray($data);
+    }
+
+    public function sampleLocations(SampleLocationsDTO $dto): LocationsSampleDTO
+    {
+        try {
+            $response = $this->makeClient()->get(self::SAMPLE_LOCATIONS_URL_TEMPLATE, [
+                'json' => $dto->toArray(),
+            ]);
+        } catch (Exception|GuzzleException) {
+            return LocationsSampleDTO::empty();
+        }
+
+        $data = $this->decodeResponse($response);
+        if (empty($data)) {
+            return LocationsSampleDTO::empty();
+        }
+
+        return LocationsSampleDTO::fromArray($data);
     }
 
     public function findLocation(string $id): ?Location
