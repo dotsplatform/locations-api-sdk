@@ -106,6 +106,42 @@ class AccountTest extends TestCase
         $this->assertSame('photon', $dto->toArray()['reverseGeocodeProviderType']);
     }
 
+    public function testAddressBookAnsweringIsNullByDefault(): void
+    {
+        $dto = Account::fromArray([
+            'id' => $this->uuid(),
+            'name' => $this->uuid(),
+            'region' => 'ua',
+            'geoPositionProviderType' => ProviderType::HERE->value,
+            'routeDistancesProviderType' => ProviderType::GOOGLE->value,
+        ]);
+
+        $this->assertNull($dto->getAddressBookAnswering());
+        $this->assertArrayHasKey('addressBookAnswering', $dto->toArray());
+        $this->assertNull($dto->toArray()['addressBookAnswering']);
+    }
+
+    public function testAddressBookAnsweringSurvivesToArray(): void
+    {
+        foreach ([true, false] as $addressBookAnswering) {
+            $data = [
+                'id' => $this->uuid(),
+                'name' => $this->uuid(),
+                'region' => 'ua',
+                'geoPositionProviderType' => ProviderType::HERE->value,
+                'routeDistancesProviderType' => ProviderType::GOOGLE->value,
+                'addressBookAnswering' => $addressBookAnswering,
+            ];
+
+            $dto = Account::fromArray(
+                Account::fromArray($data)->toArray(),
+            );
+
+            $this->assertSame($addressBookAnswering, $dto->getAddressBookAnswering());
+            $this->assertSame($addressBookAnswering, $dto->toArray()['addressBookAnswering']);
+        }
+    }
+
     public function testPhotonIsAReverseGeocodeAndAutocompleteProviderOnly(): void
     {
         $this->assertContains(ProviderType::PHOTON, ProviderType::getReverseGeocodeProviderTypes());
