@@ -38,6 +38,7 @@ enum ProviderType: string
             self::HERE,
             self::GOOGLE,
             self::VISICOM,
+            self::PHOTON,
             self::MANUAL,
             self::ADDRESS_BOOK,
         ];
