@@ -29,6 +29,10 @@ class Account extends Entity
     // null: reverse geocoding uses the geocode provider chain (as before the setting existed).
     protected ?ProviderType $reverseGeocodeProviderType = null;
 
+    // Does the address book answer this account's geocode requests (DEV-19257)? null: the locations default, on where
+    // the geocode chain starts with Photon; true / false: set by the account's admin.
+    protected ?bool $addressBookAnswering = null;
+
     public static function fromArray(array $data): static
     {
         $data['geoPositionProviderType'] = ProviderType::from($data['geoPositionProviderType']);
@@ -54,6 +58,7 @@ class Account extends Entity
         $data['routeDistancesProviderType'] = $this->getRouteDistancesProviderType()->value;
         $data['mergeDistancesProviderType'] = $this->getMergeDistancesProviderType()?->value;
         $data['reverseGeocodeProviderType'] = $this->getReverseGeocodeProviderType()?->value;
+        $data['addressBookAnswering'] = $this->getAddressBookAnswering();
 
         return $data;
     }
@@ -81,6 +86,11 @@ class Account extends Entity
     public function getReverseGeocodeProviderType(): ?ProviderType
     {
         return $this->reverseGeocodeProviderType;
+    }
+
+    public function getAddressBookAnswering(): ?bool
+    {
+        return $this->addressBookAnswering;
     }
 
     public function getId(): string
